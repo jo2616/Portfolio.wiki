@@ -138,7 +138,7 @@ In this code:
 
 
 
-<b id="f1">[1]</b> Spiliotis, E., Abolghasemi, M., Hyndman, R. J., Petropoulos, F., & Assimakopoulos, V. (2021). Hierarchical forecast reconciliation with machine learning. Applied Soft Computing, 112, 107756. (https://doi.org/10.1016/j.asoc.2021.107756) [↩](#a1)
+<b id="f1">[1]</b> Spiliotis, E., Abolghasemi, M., Hyndman, R. J., Petropoulos, F., & Assimakopoulos, V. (2021). Hierarchical forecast reconciliation with machine learning. Applied Soft Computing, 112, 107756. (https://doi.org/10.1016/j.asoc.2021.107756). [↩](#a1)
 
 [Back to top](#table-of-contents)
 
