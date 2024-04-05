@@ -732,7 +732,7 @@ Figure 4. CNN model train/validation accuracy plot.
 ------
 
 
-8. Applying LSTM Networks for DNA Sequence Classification
+### 8. Applying LSTM Networks for DNA Sequence Classification
 
 A [Recurrent Neural Network](https://en.wikipedia.org/wiki/Recurrent_neural_network) (RNN) is a class of Artificial Neural Networks (ANN) where connections between nodes form a directed graph along a temporal sequence. This allows it to exhibit temporal dynamic behavior. Derived from feedforward neural networks, RNNs can use their internal state (memory) to process variable length sequences of inputs. This makes them applicable to tasks such as unsegmented, connected handwriting recognition or speech recognition.
 
@@ -869,7 +869,7 @@ weighted avg      0.86      0.80       0.79       200
 ------
 
 
-9. Conclusions
+### 9. Conclusions
 
 * A custom Python library PyDNA was developed for DNA/RNA/protein sequences string processing and ML classification genomic 
 * To increase performance of large DNA sequences string processing, it’s recommended to use NumPy ndarrys where ever 
