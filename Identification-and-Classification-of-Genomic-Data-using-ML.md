@@ -3,7 +3,7 @@
 2. [Searching for DNA Sequence Patterns](#2-searching-for-dna-sequence-patterns)
 3. [Encoding DNA Sequence String](#3-encoding-dna-sequence-string)
 4. [Bag of Words for a DNA Sequence String](#4-bag-of-words-for-a-dna-sequence-string)
-5. [DNA, RNA and Protein Sequence Alignments](#5-dna,-rna-and-protein-sequence-alignments)
+5. [DNA, RNA and Protein Sequence Alignments](#5-dna-rna-and-protein-sequence-alignments)
 6. [DNA Sequence Classification using Machine Learning Algorithms](#6-dna-sequence-classification-using-machine-learning-algorithms)
 7. [Applying CNN for DNA Sequence Classification](#7-applying-cnn-for-dna-sequence-classification)
 8. [Applying LSTM Networks for DNA Sequence Classification](#8-applying-lstm-networks-for-dna-sequence-classification)
