@@ -5,7 +5,7 @@
 
 ------
 
-## 1. Hierarchical Forecast Reconciliation<sup id="a1">[[1]](#f1)</sup>
+## 1. Hierarchical Forecast Reconciliation<sup name="a1">[[1]](#f1)</sup>
 
 ### Hierarchical Forecasting Methods:
 There are specific hierarchical forecasting methods designed to enforce coherence across different levels of aggregation. These methods include hierarchical time series forecasting algorithms like optimal reconciliation methods, structural time series models, and forecast reconciliation techniques.
@@ -138,7 +138,7 @@ In this code:
 
 
 
-<b id="f1">[1]</b> Spiliotis, E., Abolghasemi, M., Hyndman, R. J., Petropoulos, F., & Assimakopoulos, V. (2021). Hierarchical forecast reconciliation with machine learning. Applied Soft Computing, 112, 107756. (https://doi.org/10.1016/j.asoc.2021.107756). [↩](#a1)
+<b name="f1">[1]</b> Spiliotis, E., Abolghasemi, M., Hyndman, R. J., Petropoulos, F., & Assimakopoulos, V. (2021). Hierarchical forecast reconciliation with machine learning. Applied Soft Computing, 112, 107756. (https://doi.org/10.1016/j.asoc.2021.107756). [↩](#a1)
 
 [Back to top](#table-of-contents)
 
