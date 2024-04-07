@@ -22,8 +22,11 @@ The object-oriented implementation of DoubleML is very flexible. The model class
 ### 1.1 Data Generating Process
 
 We consider the following partially linear model
-$$y_i = \theta_0d_i + g_0(x_i) + \zeta_i , \qquad \zeta_i \sim N(0,1),
+
+$$y_i = \theta_0d_i + g_0(x_i) + \zeta_i , \qquad \zeta_i \sim N(0,1),\\
 d_i = m_0(x_i) + v_i , \qquad v_i \sim N(0,1),$$
+
+![equation](https://latex.codecogs.com/gif.image?%5Cdpi%7B110%7D%5Cbegin%7B%7D$$y_i=%5Ctheta_0d_i&plus;g_0(x_i)&plus;%5Czeta_i,%5Cqquad&%5Czeta_i%5Csim%20N(0,1),%5C%5Cd_i=m_0(x_i)&plus;v_i,%5Cqquad&v_i%5Csim%20N(0,1),%5Cend%7B%7D)
 
 
 with covariates $x_i \sim N(0,\Sigma)$, where $\Sigma$ is a matrix with entries $\Sigma_kj = 0.7^{|j-k|}$. We are interested in performing valid inference on the causal parameter $\theta_0$. The true parameter $\theta_0$ is set to 0.5 in our simulation experiment.
@@ -34,14 +37,6 @@ g_0(x_i) = {exp(x_{i,1})/{1+exp(x_{i,1})}} + 1/4 x_{i,3}
 $$
 
 
-is a matrix with entries 
-. We are interested in performing valid inference on the causal parameter
-. The true parameter
-is set to
-
-in our simulation experiment.
-
-The nuisance functions are given by
 
 
 
