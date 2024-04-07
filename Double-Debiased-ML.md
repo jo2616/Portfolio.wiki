@@ -1,11 +1,12 @@
 
 ### Table of Contents
-1. [Double/Debiased ML](#1-double/debiased-ml)
+1. [Intro to Double/Debiased ML](#1-introduction)
+1.1 [Data Generating Process](#11-data-generating-process
 
 
 ------
 
-## 1. Double/Debiased ML<sup name="a1">[[1]](#f1)</sup>
+## 1. Introduction<sup name="a1">[[1]](#f1)</sup>
 
 
 
@@ -153,6 +154,7 @@ $a$ is approximately Gaussian under mild conditions. However, $b$ (the regulariz
 
 To overcome the regularization bias we can partial out the effect of $X$ from $D$ to obtain the orthogonalized regressor $V=D-m(X)$. We then use the final estimate
 
+$$\hat \theta_0 = \begin{pmatrix} \dfrac{1}{n} \sum_{i \in I} \hat V_i D_i \end{pmatrix}^{-1} \dfrac{1}{n} \sum_{i \in I} \hat V_i (Y_i - \hat g_0 (X_i))$$
 
 
 [Back to top](#table-of-contents)
