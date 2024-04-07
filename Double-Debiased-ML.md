@@ -149,6 +149,17 @@ $a$ is approximately Gaussian under mild conditions. However, $b$ (the regulariz
 
 -----
 
+### 1.3 Overcoming regularization bias by orthogonalization
+
+To overcome the regularization bias we can partial out the effect of $X$ from $D$ to obtain the orthogonalized regressor $V=D-m(X)$. We then use the final estimate
+
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+
 <br />
 <br />
 
