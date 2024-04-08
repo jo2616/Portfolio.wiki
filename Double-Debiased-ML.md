@@ -12,6 +12,13 @@
    * 2.2 [Double ML Data from arrays and matrices](#22-double-ml-data-from-arrays-and-matrices)
 3. [Models](#3-models)
    * 3.1 [Partially linear regression model (PLR)](#31-partially-linear-regression-model-plr) 
+   * 3.2 [Partially linear IV regression model (PLIV)](#32-partially-linear-iv-regression-model-pliv)
+   * 3.3 [Interactive regression model (IRM)](#33-interactive-regression-model-irm)
+   * 3.4 [Interactive IV model (IIVM)](#34-interactive-iv-model-iivm)
+   * 3.5 [Difference-in-Differences Models (DID)](#35-difference-in-differences-models-did)
+4. [Heterogeneous treatment effects](#4-heterogeneous-treatment-effects)
+   * 4.1 [Group average treatment effects (GATEs)](#41-group-average-treatment-effects-gates)
+   * 4.2 
 
 [References](#references)
 
@@ -608,12 +615,356 @@ $$D = m_0(x) + V, \qquad \mathbb{E}(V|X) = 0,$$
 
 where $Y$ is the outcome variable and $D$ is the policy variable of interest. The high-dimensional vector $X = (X_1, \cdots, X_p)$ consists of other confounding covariates, and $\zeta$ and $V$ are stochastic errors.
 
+<p align="center"><img src="https://github.com/jo2616/Portfolio/blob/main/dependencies/causal%20diagram.png" />
+</p>
+<p align="center">Causal diagram</p>
+
+```
+import numpy as np
+
+import doubleml as dml
+
+from doubleml.datasets import make_plr_CCDDHNR2018
+
+from sklearn.ensemble import RandomForestRegressor
+
+from sklearn.base import clone
+
+learner = RandomForestRegressor(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+ml_l = clone(learner)
+
+ml_m = clone(learner)
+
+np.random.seed(1111)
+
+data = make_plr_CCDDHNR2018(alpha=0.5, n_obs=500, dim_x=20, return_type='DataFrame')
+
+obj_dml_data = dml.DoubleMLData(data, 'y', 'd')
+
+dml_plr_obj = dml.DoubleMLPLR(obj_dml_data, ml_l, ml_m)
+
+print(dml_plr_obj.fit())
+
+================== DoubleMLPLR Object ==================
+
+------------------ Data summary      ------------------
+Outcome variable: y
+Treatment variable(s): ['d']
+Covariates: ['X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7', 'X8', 'X9', 'X10', 'X11', 'X12', 'X13', 'X14', 'X15', 'X16', 'X17', 'X18', 'X19', 'X20']
+Instrument variable(s): None
+No. Observations: 500
+
+------------------ Score & algorithm ------------------
+Score function: partialling out
+DML algorithm: dml2
+
+------------------ Machine learner   ------------------
+Learner ml_l: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Learner ml_m: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Out-of-sample Performance:
+Learner ml_l RMSE: [[1.18346131]]
+Learner ml_m RMSE: [[1.0600811]]
+
+------------------ Resampling        ------------------
+No. folds: 5
+No. repeated sample splits: 1
+Apply cross-fitting: True
+
+------------------ Fit summary       ------------------
+       coef   std err          t         P>|t|     2.5 %    97.5 %
+d  0.514216  0.044875  11.458956  2.120543e-30  0.426263  0.602168
+
+```
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 3.2 Partially linear IV regression model (PLIV)
+
+
+Partially linear IV regression (PLIV) models take the form
+$$Y-D\theta_0 = g_0(X) + \zeta, \qquad \mathbb{E}(\zeta|Z,X) = 0,$$
+$$Z = m_0(X) + V, \qquad \mathbb{E}(V|X) = 0.$$
+
+where $Y$ is the outcome variable, $D$ is the policy variable of interest and $Z$ denotes one or multiple instrumental variables. The high-dimensional vector $X = (X_1, \cdots, X_p)$ consists of other confounding covariates, and $\zeta$ and $V$ are stochastic errors.
+
+<p align="center"><img src="https://docs.doubleml.org/stable/_images/graphviz-21b721be23729673da52c6a08d58e43dd1769d11.png"></p>
+<p align="center">Causal diagram</p>
+
+Example: 
+```
+import numpy as np
+
+import doubleml as dml
+
+from doubleml.datasets import make_pliv_CHS2015
+
+from sklearn.ensemble import RandomForestRegressor
+
+from sklearn.base import clone
+
+learner = RandomForestRegressor(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+ml_l = clone(learner)
+
+ml_m = clone(learner)
+
+ml_r = clone(learner)
+
+np.random.seed(2222)
+
+data = make_pliv_CHS2015(alpha=0.5, n_obs=500, dim_x=20, dim_z=1, return_type='DataFrame')
+
+obj_dml_data = dml.DoubleMLData(data, 'y', 'd', z_cols='Z1')
+
+dml_pliv_obj = dml.DoubleMLPLIV(obj_dml_data, ml_l, ml_m, ml_r)
+
+print(dml_pliv_obj.fit())
+
+
+================== DoubleMLPLIV Object ==================
+
+------------------ Data summary      ------------------
+Outcome variable: y
+Treatment variable(s): ['d']
+Covariates: ['X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7', 'X8', 'X9', 'X10', 'X11', 'X12', 'X13', 'X14', 'X15', 'X16', 'X17', 'X18', 'X19', 'X20']
+Instrument variable(s): ['Z1']
+No. Observations: 500
+
+------------------ Score & algorithm ------------------
+Score function: partialling out
+DML algorithm: dml2
+
+------------------ Machine learner   ------------------
+Learner ml_l: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Learner ml_m: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Learner ml_r: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Out-of-sample Performance:
+Learner ml_l RMSE: [[1.48355347]]
+Learner ml_m RMSE: [[0.53188141]]
+Learner ml_r RMSE: [[1.25181913]]
+
+------------------ Resampling        ------------------
+No. folds: 5
+No. repeated sample splits: 1
+Apply cross-fitting: True
+
+------------------ Fit summary       ------------------
+       coef   std err        t         P>|t|     2.5 %    97.5 %
+d  0.481267  0.084945  5.66564  1.464764e-08  0.314778  0.647756
+```
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 3.3 Interactive regression model (IRM)
+
+**Interactive regression (IRM)** models take the form
+$$Y = g_0(D,X) + U, \qquad \mathbb{E}(U|X,D) = 0,$$
+$$D = m_0(X) + V, \qquad \mathbb{E}(V|X) = 0,$$
+
+where the treatment variable is binary, $D \in {0,1}$. We consider estimation of the average treatment effects when treatment effects are fully heterogeneous. Target parameters of interest in this model are the average treatment effect (ATE),
+
+$$\theta_0 = \mathbb{E}[g_0(1,X) - g_0(0,X)]$$
+
+and the average treatment effect of the treated (ATTE),
+
+$$\theta_0 = \mathbb{E}[g_0(1,X) - g_0(0,X)|D=1].$$
+
+<p align="center"><img src="https://docs.doubleml.org/stable/_images/graphviz-8852e5db087f49410d0a5212d9b7fdcb58f0aaf9.png"></p>
+<p align="center">Causal diagram</p>
+
+```
+import numpy as np
+
+import doubleml as dml
+
+from doubleml.datasets import make_irm_data
+
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
+
+ml_g = RandomForestRegressor(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+ml_m = RandomForestClassifier(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+np.random.seed(3333)
+
+data = make_irm_data(theta=0.5, n_obs=500, dim_x=20, return_type='DataFrame')
+
+obj_dml_data = dml.DoubleMLData(data, 'y', 'd')
+
+dml_irm_obj = dml.DoubleMLIRM(obj_dml_data, ml_g, ml_m)
+
+print(dml_irm_obj.fit())
+
+
+================== DoubleMLIRM Object ==================
+
+------------------ Data summary      ------------------
+Outcome variable: y
+Treatment variable(s): ['d']
+Covariates: ['X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7', 'X8', 'X9', 'X10', 'X11', 'X12', 'X13', 'X14', 'X15', 'X16', 'X17', 'X18', 'X19', 'X20']
+Instrument variable(s): None
+No. Observations: 500
+
+------------------ Score & algorithm ------------------
+Score function: ATE
+DML algorithm: dml2
+
+------------------ Machine learner   ------------------
+Learner ml_g: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Learner ml_m: RandomForestClassifier(max_depth=5, max_features=20, min_samples_leaf=2)
+Out-of-sample Performance:
+Learner ml_g0 RMSE: [[1.11796234]]
+Learner ml_g1 RMSE: [[1.10851361]]
+Learner ml_m RMSE: [[0.41907525]]
+
+------------------ Resampling        ------------------
+No. folds: 5
+No. repeated sample splits: 1
+Apply cross-fitting: True
+
+------------------ Fit summary       ------------------
+       coef   std err         t     P>|t|     2.5 %   97.5 %
+d  0.593036  0.195602  3.031848  0.002431  0.209663  0.97641
+```
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 3.4 Interactive IV model (IIVM)
+
+**Interactive IV regression (IVVM) models take the form
+$$Y = l_0(D,X) + \zeta, \qquad \mathbb{E}(\zeta|Z,X) = 0,$$
+$$Z = m_0(X) + V, \qquad \mathbb{E}(V|X) = 0,$$
+
+where the treatment variable is binary, $D \in {0,1}$ and the instrument is binary, $Z \in {0,1}$. Consider the functions $g_0$, $r_0$ and $m_0$, where $g_0$ maps the support of $(Z,X)$ to $\mathbb{R}$ and $r_0$ and $m_0$ respectively map the support of $(Z,X)$ and $X$ to $(\varepsilon, 1-\varepsilon)$ for some $\varepsilon \in (0,\dfrac{1}{2})$, such that
+$$Y = g_0(Z,X) + \upsilon, \qquad \mathbb{E}(\upsilon|Z,X) = 0,$$
+$$D = r_0(Z,X) + U, \qquad \mathbb{E}(U|Z,X) = 0,$$
+$$Z = m_0(X)+V, \mathbb{E}(V|X) = 0.$$
+
+The target parameter of interest in this model is the local average treatment effect (LATE),
+$$\theta_0 = \dfrac{\mathbb{E}[g_0(1,X)] - \mathbb{E}[g_0(0,X)]}{\mathbb{E}[r_0(1,X)] - \mathbb{E}[r_0(0,X)]}$$
+
+<p align="center"><img src="https://docs.doubleml.org/stable/_images/graphviz-21b721be23729673da52c6a08d58e43dd1769d11.png"></p>
+<p align="center">Causal diagram</p>
+
+Example:
+```
+import numpy as np
+
+import doubleml as dml
+
+from doubleml.datasets import make_iivm_data
+
+from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
+
+ml_g = RandomForestRegressor(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+ml_m = RandomForestClassifier(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+ml_r = RandomForestClassifier(n_estimators=100, max_features=20, max_depth=5, min_samples_leaf=2)
+
+np.random.seed(4444)
+
+data = make_iivm_data(theta=0.5, n_obs=1000, dim_x=20, alpha_x=1.0, return_type='DataFrame')
+
+obj_dml_data = dml.DoubleMLData(data, 'y', 'd', z_cols='z')
+
+dml_iivm_obj = dml.DoubleMLIIVM(obj_dml_data, ml_g, ml_m, ml_r)
+
+print(dml_iivm_obj.fit())
+
+
+================== DoubleMLIIVM Object ==================
+
+------------------ Data summary      ------------------
+Outcome variable: y
+Treatment variable(s): ['d']
+Covariates: ['X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7', 'X8', 'X9', 'X10', 'X11', 'X12', 'X13', 'X14', 'X15', 'X16', 'X17', 'X18', 'X19', 'X20']
+Instrument variable(s): ['z']
+No. Observations: 1000
+
+------------------ Score & algorithm ------------------
+Score function: LATE
+DML algorithm: dml2
+
+------------------ Machine learner   ------------------
+Learner ml_g: RandomForestRegressor(max_depth=5, max_features=20, min_samples_leaf=2)
+Learner ml_m: RandomForestClassifier(max_depth=5, max_features=20, min_samples_leaf=2)
+Learner ml_r: RandomForestClassifier(max_depth=5, max_features=20, min_samples_leaf=2)
+Out-of-sample Performance:
+Learner ml_g0 RMSE: [[1.12169423]]
+Learner ml_g1 RMSE: [[1.1264581]]
+Learner ml_m RMSE: [[0.49825336]]
+Learner ml_r0 RMSE: [[0.50420135]]
+Learner ml_r1 RMSE: [[0.36566158]]
+
+------------------ Resampling        ------------------
+No. folds: 5
+No. repeated sample splits: 1
+Apply cross-fitting: True
+
+------------------ Fit summary       ------------------
+      coef   std err         t     P>|t|     2.5 %   97.5 %
+d  0.44928  0.224423  2.001934  0.045292  0.009419  0.88914
+```
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 3.5 Difference-in-Differences Models (DID)
+
+**Difference-in-Differences Models (DID)** implemented in the package focus on the binary treatment case with two treatment periods.
+
+Adopting the notation from Sant'Anna and Zhao (2020)<sup name="a3">[[3]](#f3)</sup>, let $Y_{it}$ be the outcome of interest for unit $i$ at time $t$. Further, let $D_{it}=1$ indicate if unit $i$ is treated before time $t$ (otherwise $D_{it} = 0$). Since all units start as untreated $(D_{i0}=0)$, define $D_i = D_{i1}$. Relying on the potential outcome notation, denoted $Y_{it}(0)$ as the outcome of unit $i$ at time $t$ if the unit did not receive treatment up until time $t$ and analogously for $Y_{it}(1)$ with treatment. Consequently, the observed outcome for unit is $i$ at time $t$ is $Y_{it}=D_{it}Y_{it}(1) + (1-D_{it})Y_{it}(0)$. Further, let $X_i$ be a vector of pre-treatment covariates.
+
+Target parameter of interest is the average treatment effect on the treated (ATTE)
+$$\theta_0 = \mathbb{E}[Y_{i1}(1) - Y_{i1}(0)|D_i = 1]$$.
+
+The corresponding identifying assumptions are
+   * **(Cond.) Parallel Trends:** $\mathbb{E}[Y_{i1}(0) - Y_{i0}(0)|X_i,D_i = 1] = \mathbb{E}[Y_{i1}(0) - Y_{i0}(0)|X_i,D_i = 0]$
+   * **Overlap:** $\exists \epsilon > 0: P(D_i = 1) > \epsilon \quad and \quad P(D_i = 1|X_i) \leq 1 - \epsilon$
+
+
+For more reading and detailed explanations and recent developments of the difference-in-differences literature, see Roth et al. (2022)<sup name="a3">[[3]](#f3)</sup>
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+## 4. Heterogeneous treatment effects
+
+Most implemented solutions focus on the IRM or IIVM models, as for the PLR and PLIV models, heterogeneous treatment effects can be usually modelled via feature construction.
+
+### 4.1 Group average treatment effects (GATEs)
+
+The `DoubleMLIRM` and `DoubleMLPLR` classes contain the `gate()` method, which enables the estimation and construction of confidence intervals for GATEs after fitting the `DoubleML` object. To estimate GATEs, the user has to specify a pandas `DataFrame` containing the groups (dummy coded or one column with strings). This will construct and fit a `DoubleMLBLP` object. Confidence intervals can then be constructed via the `confint()` method. Jointly valid confidence intervals will be based on a gaussian multiplier bootstrap.
+
+
+### GATEs for IRM models
+
+**Group Average Treatment Effects (GATEs)** for `DoubleMLIRM` models consider the target parameters
+$$\theta_{0,k} = \mathbb{E}[Y(1) - Y(0)|G_k], \qquad k=1, \cdots ,K.$$
+
+where $G_k$ denotes a group indicator and $Y(d)$ the potential outcome with $d \in {0,1}$.
+
+Point estimates and confidence intervals can be obtained via the `gate()` and `confint()` methods. Remark that for straightforward interpretation, the groups have to be mutually exclusive.
 
 
 
 [Back to top](#table-of-contents)
 
 -----
+
 
 
 <br />
