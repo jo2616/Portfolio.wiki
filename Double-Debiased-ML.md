@@ -934,7 +934,7 @@ The corresponding identifying assumptions are
    * **Overlap:** $\exists \epsilon > 0: P(D_i = 1) > \epsilon \quad and \quad P(D_i = 1|X_i) \leq 1 - \epsilon$
 
 
-For more reading and detailed explanations and recent developments of the difference-in-differences literature, see Roth et al. (2022)<sup name="a3">[[3]](#f3)</sup>
+For more reading and detailed explanations and recent developments of the difference-in-differences literature, see Roth et al. (2022)<sup name="a4">[[4]](#f4)</sup>
 
 
 [Back to top](#table-of-contents)
@@ -975,6 +975,10 @@ Point estimates and confidence intervals can be obtained via the `gate()` and `c
 <sub name="f1">[1]</sub> Chernozhukov, V., Chetverikov, D., Demirer, M., Duflo, E., Hansen, C., Newey, W., & Robins, J. (2017). Double/Debiased Machine Learning for Treatment and Causal Parameters. (https://doi.org/10.48550/arXiv.1608.00060). [↩](#a1)
 
 <sub name="f2">[2]</sub> Robinson, P. M. (1988). Root-N-consistent semi-parametric regression. Econometrica 56, 931-54. (https://doi.org/10.2307/1912705). [↩](#a2)
+
+<sub name="f3">[3]</sub> Sant’Anna, P. H. C., & Zhao, J. (2020). Doubly robust difference-in-differences estimators. Journal of Econometrics, 219(1), 101–122. (https://doi.org/https://doi.org/10.1016/j.jeconom.2020.06.003). [↩](#a3)
+
+<sub name="f4">[4]</sub> Roth, J., Sant’Anna, P. H. C., Bilinski, A., & Poe, J. (2023). What’s Trending in Difference-in-Differences? A Synthesis of the Recent Econometrics Literature. (https://doi.org/10.48550/arXiv.2201.01194). [↩](#a4)
 
 [Back to top](#table-of-contents)
 
