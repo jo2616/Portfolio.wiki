@@ -7,7 +7,13 @@
    * 1.4 [Sample splitting to remove bias induced by overfitting](#14-sample-splitting-to-remove-bias-induced-by-overfitting)
    * 1.5 [Double/debiased Machine Learning](#15-doubledebiased-machine-learning)
    * 1.6 [Partialling out score](#16-partialling-out-score)
-   * 1.7 [Citations](#17-citations)
+2. [Backend DoubleML Data](#2-backend-doubleml-data)
+   * 2.1 [Double ML Data from dataframes](#21-double-ml-data-from-dataframes)
+   * 2.2 [Double ML Data from arrays and matrices](#22-double-ml-data-from-arrays-and-matrices)
+3. [Models](#3-models)
+   * 3.1 [Partially linear regression model (PLR)](#31-partially-linear-regression-model-plr) 
+
+[References](#references)
 
 
 
@@ -490,12 +496,130 @@ ax.set_xlabel('$(\hat{\\theta}_0 - \\theta_0)/\hat{\sigma}$');
 
 -----
 
+## 2. Backend DoubleML Data
+
+DoubleML provides interfaces to dataframes as well as arrays. The usage of both interfaces is demonstrated in the following.
+
+
+
+### 2.1 Double ML Data from dataframes
+
+Specify the data and the variables for the causal model
+
+```
+obj_dml_data_bonus = DoubleMLData(df_bonus,
+                                  y_col='inuidur1',
+                                  d_cols='tg',
+                                  x_cols=['female', 'black', 'othrace', 'dep1', 'dep2',
+                                          'q2', 'q3', 'q4', 'q5', 'q6', 'agelt35', 'agegt54',
+                                          'durable', 'lusd', 'husd'],
+                                  use_other_treat_as_covariate=True)
+
+
+print(obj_dml_data_bonus)
+
+================== DoubleMLData Object ==================
+
+------------------ Data summary      ------------------
+Outcome variable: inuidur1
+Treatment variable(s): ['tg']
+Covariates: ['female', 'black', 'othrace', 'dep1', 'dep2', 'q2', 'q3', 'q4', 'q5', 'q6', 'agelt35', 'agegt54', 'durable', 'lusd', 'husd']
+Instrument variable(s): None
+No. Observations: 5099
+
+------------------ DataFrame info    ------------------
+<class 'pandas.core.frame.DataFrame'>
+RangeIndex: 5099 entries, 0 to 5098
+Columns: 26 entries, index to dep2
+dtypes: float64(3), int64(23)
+memory usage: 1.0 MB
+```
+
+Comments on detailed specs:
+* If `x_cols` is not specified, all variables (columns of the dataframe) which are neither specified as outcome variable `y_col`, nor treatment variables `d_cols`, nor instrumental variables `z_cols` are used as covariates.
+* In case of multiple treatment variables, the boolean `use_other_treat_as_covariate` indicates whether the other treatment variables should be added as covariates in each treatment-variable-specific learning task.
+* Instrumental variables for IV models have to be provided as `z_cols`.
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 2.2 Double ML Data from arrays and matrices
+
+To introduce the array interface we use a dataset consisting of confounding variables X, an outcome variable y and a treatment variable d.
+
+
+```
+import numpy as np
+
+np.random.seed(3141)
+
+n_obs = 500
+
+n_vars = 100
+
+theta = 3
+
+X = np.random.normal(size=(n_obs, n_vars))
+
+d = np.dot(X[:, :3], np.array([5, 5, 5])) + np.random.standard_normal(size=(n_obs,))
+
+y = theta * d + np.dot(X[:, :3], np.array([5, 5, 5])) + np.random.standard_normal(size=(n_obs,))
+```
+
+To specify the data and the variables for the causal model from arrays we call
+
+```
+from doubleml import DoubleMLData
+
+obj_dml_data_sim = DoubleMLData.from_arrays(X, y, d)
+
+print(obj_dml_data_sim)
+
+================== DoubleMLData Object ==================
+
+------------------ Data summary      ------------------
+Outcome variable: y
+Treatment variable(s): ['d']
+Covariates: ['X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7', 'X8', 'X9', 'X10', 'X11', 'X12', 'X13', 'X14', 'X15', 'X16', 'X17', 'X18', 'X19', 'X20', 'X21', 'X22', 'X23', 'X24', 'X25', 'X26', 'X27', 'X28', 'X29', 'X30', 'X31', 'X32', 'X33', 'X34', 'X35', 'X36', 'X37', 'X38', 'X39', 'X40', 'X41', 'X42', 'X43', 'X44', 'X45', 'X46', 'X47', 'X48', 'X49', 'X50', 'X51', 'X52', 'X53', 'X54', 'X55', 'X56', 'X57', 'X58', 'X59', 'X60', 'X61', 'X62', 'X63', 'X64', 'X65', 'X66', 'X67', 'X68', 'X69', 'X70', 'X71', 'X72', 'X73', 'X74', 'X75', 'X76', 'X77', 'X78', 'X79', 'X80', 'X81', 'X82', 'X83', 'X84', 'X85', 'X86', 'X87', 'X88', 'X89', 'X90', 'X91', 'X92', 'X93', 'X94', 'X95', 'X96', 'X97', 'X98', 'X99', 'X100']
+Instrument variable(s): None
+No. Observations: 500
+
+------------------ DataFrame info    ------------------
+<class 'pandas.core.frame.DataFrame'>
+RangeIndex: 500 entries, 0 to 499
+Columns: 102 entries, X1 to d
+dtypes: float64(102)
+memory usage: 398.6 KB
+```
+
+[Back to top](#table-of-contents)
+
+-----
+
+## 3. Models
+
+### 3.1 Partially linear regression model (PLR)
+
+**Partially linear regression (PLR)** models take the form
+$$Y = D \theta_0 + g_0(X) + \zeta, \qquad \mathbb{E}(\zeta|D,X) = 0,$$
+$$D = m_0(x) + V, \qquad \mathbb{E}(V|X) = 0,$$
+
+where $Y$ is the outcome variable and $D$ is the policy variable of interest. The high-dimensional vector $X = (X_1, \cdots, X_p)$ consists of other confounding covariates, and $\zeta$ and $V$ are stochastic errors.
+
+
+
+
+[Back to top](#table-of-contents)
+
+-----
 
 
 <br />
 <br />
 
-### 1.7 Citations
+## References
 
 <sub name="f1">[1]</sub> Chernozhukov, V., Chetverikov, D., Demirer, M., Duflo, E., Hansen, C., Newey, W., & Robins, J. (2017). Double/Debiased Machine Learning for Treatment and Causal Parameters. (https://doi.org/10.48550/arXiv.1608.00060). [↩](#a1)
 
