@@ -1,8 +1,18 @@
 
 ### Table of Contents
 1. [Causal Inference with Bayesian Networks](#1-causal-inference-with-bayesian-networks)
+   * 1.1 [Causality](#11-causality)
+   * 1.2 [Structural Causal Models (SCMs)](#12-structural-causal-models-scms)
 2. [Bayesian Networks (BNs)](#2-bayesian-networks-bns)
-3. 
+   * 2.1 [Directed Acyclic Graph (DAG)](#21-directed-acyclic-graph-dag)
+   * 2.2 [What Bayesian Networks are and are not](#22-what-bayesian-networks-are-and-are-not)
+   * 2.3 [Advantages and Drawbacks of Bayesian Networks](#23-advantages-and-drawbacks-of-bayesian-networks)
+3. [The BayesianNetwork Class](#3-the-bayesiannetwork-class)
+   * 3.1 [Defining the DAG with `StructureModel`](#31-defining-the-dag-with-structuremodel)
+   * 3.2 [Likelihood Estimation and Predictions with `BayesianNetwork`](#32-likelihood-estimation-and-predictions-with-bayesiannetwork)
+4. [Querying model and making interventions with `InferenceEngine`](#4-querying-model-and-making-interventions-with-inferenceengine)
+   * 4.1 [Querying marginals with `InferenceEngine.query`](#41-querying-marginals-with-inferenceenginequery)
+   * 4.2 [Making interventions (Do-calculus) with `InferenceEngine.do_intervention`](#42-making-interventions-docalculus-with-inferenceenginedointervention)
 
 
 [References](#references)
@@ -25,7 +35,7 @@ Often, in the absence of randomised control trials, there is a need for causal i
 ```
 correlation does not imply causation
 ```
-comes to life. Therefore, it is crucial to distinguish between events that cause specific outcomes and those that merely correlate. One possible explanation for correlation between variables where neither causes the other is the presence of confounding variables that influence both the target and a driver of that target. Unobserved confounding variables are severe threats when doing causal inference on observational data. The research community has made significant contributions to develop methods and techniques for this type of analysis. [Potential outcomes framework (Rubin causal model)](https://5harad.com/mse331/papers/rubin_causal_inference.pdf), [propensity score matching](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3144483/) and [structural causal models](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2836213/) are, arguably, the most popular frameworks for observational causal inference.
+comes to life. Therefore, it is crucial to distinguish between events that cause specific outcomes and those that merely correlate. One possible explanation for correlation between variables where neither causes the other is the presence of confounding variables that influence both the target and a driver of that target. Unobserved confounding variables are severe threats when doing causal inference on observational data. The research community has made significant contributions to develop methods and techniques for this type of analysis. [Potential outcomes framework (Rubin causal model)](http://www.jstor.org/stable/27590541)<sup name="a1">[[1]](#f1)</sup>, [propensity score matching](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3144483/)<sup name="a3">[[3]](#f3)</sup> and [structural causal models](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2836213/)<sup name="a4">[[4]](#f4)</sup> are, arguably, the most popular frameworks for observational causal inference.
 
 Here, we focus on the structural causal models and one particular type, Bayesian Networks.
 
@@ -117,6 +127,174 @@ The probabilities of variables in Bayesian Networks update as observations are a
    * This is (unfortunately) not a way of fully automating Causal Inference.
 
 
+[Back to top](#table-of-contents)
+
+-----
+
+## 3. The BayesianNetwork Class
+
+The `BayesianNetwork` class is the central class for the causal inference analysis. It is built on top of the `StructureModel` class, which is an extension of `networkx.DiGraph`
+
+`StructureModel` represents a causal graph, a DAG of the respective BN and holds directed edges, describing a *cause -> effect* relationship. In order to define the `BayesianNetwork`, users should provide a relevant `StructureModel`.
+
+Cycles are permitted within a `StructureModel` object. However, only acyclic connected `StructureModel` objects are allowed in the construction of `BayesianNetwork`; isolated nodes are not allowed.
+
+### 3.1 Defining the DAG with `StructureModel`
+
+There are two ways we can define a causal model: 
+1. fully manually (using domain expertise); or,
+2. learn the network structure automatically from the data using the `NOTEARS`<sup name="a5">[[5]](#f5)</sup> algorithm. 
+
+------
+
+#### Manual Method
+
+```
+    from causalnex.structure import StructureModel
+    # Encoding the causal graph suggested by an expert
+    #        d
+    #     ↙  ↓  ↘
+    #    a ← b → c
+    #        ↑  ↗
+    #        e
+    sm_manual = StructureModel()
+    sm_manual.add_edges_from(
+        [
+            ("b", "a"),
+            ("b", "c"),
+            ("d", "a"),
+            ("d", "c"),
+            ("d", "b"),
+            ("e", "c"),
+            ("e", "b"),
+        ],
+        origin="expert",
+    )
+```
+
+------
+
+#### DAGs with NOTEARS algorithm
+
+```
+    from causalnex.structure.notears import from_pandas
+    from causalnex.network import BayesianNetwork
+
+    # Unconstrained learning of the structure from data
+    sm = from_pandas(data)
+    # Imposing edges that are not allowed in the causal model
+    sm_with_tabu_edges = from_pandas(data, tabu_edges=[("e", "a")])
+    # Imposing parent nodes that are not allowed in the causal model
+    sm_with_tabu_parents = from_pandas(data, tabu_parent_nodes=["a", "c"])
+    # Imposing child nodes that are not allowed in the causal model
+    sm_with_tabu_parents = from_pandas(data, tabu_child_nodes=["d", "e"])
+```
+
+The output of the algorithm should be inspected, and adjusted if required, by a domain expert. This is a targeted effort to encode important domain knowledge in models, and avoid spurious relationships.
+
+```
+    # Removing the learned edge from the model
+    sm.remove_edge("a", "c")
+    # Changing the direction of the learned edge
+    sm.remove_edge("c", "d")
+    sm.add_edge("d", "c", origin="learned")
+    # Adding the edge that was not learned by the algorithm
+    sm.add_edge("a", "e", origin="expert")
+```
+
+------
+
+### 3.2 Likelihood Estimation and Predictions with `BayesianNetwork`
+
+Once the graph has been determined, the `BayesianNetwork` can be initialized and the conditional probability distributions of the variables can be learned from the data.
+
+Maximum likelihood or Bayesian parameter estimation can be used for learning the CPDs.
+
+When learning CPDs of the BN:
+   * The dicscretised data should be used (either high or low granularity of features and target variables can be used);
+   * Overfitting and underfitting of CPDs can be avoided with an appropriate train/test split of the data.
+
+```
+    from causalnex.network import BayesianNetwork
+    from causalnex.discretiser import Discretiser
+
+    # Inititalise BN with defined structure model
+    bn = BayesianNetwork(sm)
+    # First, learn all the possible states of the nodes using the whole dataset
+    bn.fit_node_states(data_discrete)
+    # Fit CPDs using the training dataset with the discretised continuous variable "c"
+    train_data_discrete = train_data.copy()
+    train_data_discrete["c"] = Discretiser(method="uniform").transform(discretised_data["c"].values)
+    bn.fit_cpds(train_data_discrete, method="BayesianEstimator", bayes_prior="K2")
+```
+
+Once the CPDs are learned, they can be used to predict the state of a node as well as probability of each possible state of a node, based on some input data (e.g., previously unseen test data) and learned CPDs:
+
+```
+    predictions = bn.predict(test_data_discrete, "c")
+    predicted_probabilities = bn.predict_probability(test_data_discrete, "c")
+```
+
+Last thing to note:
+<br />
+`When all parents of a given node exist within input data, the method inspects the CPDs directly and avoids traversing the full network. When some parents do not exist within input data, the most likely state for every node that is not contained within data is computed, and the predictions are made accordingly.`
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+## 4. Querying model and making interventions with `InferenceEngine`
+
+After iterating over the model structure, CPDs, and validating the model quality, we can undertake inference on a BN to examine expected behaviour and gain insights.
+
+`InferenceEngine` class provides methods to query marginals based on observations and to make interventions (a.k.a. DO-calculus) on a Bayesian Network.
+
+### 4.1 Querying marginals with `InferenceEngine.query`
+
+Inference and observation of evidence are done on the fly, following a deterministic [Junction Tree Algorithm (JTA)](https://ermongroup.github.io/cs228-notes/inference/jt/).
+
+To query the model for baseline marginals that reflect the population as a whole, a `query` method can be used.
+
+```
+    from causalnex.inference import InferenceEngine
+
+    # Updating the model on the whole dataset
+    bn.fit_cpds(data_discrete, method="BayesianEstimator", bayes_prior="K2")
+    ie = InferenceEngine(bn)
+    # Querying all the marginal probabilities of the model's distribution
+    marginals = ie.query({})
+```
+
+Users can also query the marginals of states in a BN given some observations. These observations can be made anywhere in the network; the marginal distributions of nodes (including the target variable) will be updated and their impact will be propagated through to the node of interest:
+
+```
+    # Querying the marginal probabilities of the model's distribution
+    # after an observed state of the node "b"
+    marginals_after_observations = ie.query({"b": True})
+```
+
+Important things to note:
+   * For complex networks, the JTA may take an hour to update the probabilities throughout the network;
+   * This process can not be parallelised, but multiple queries can be run in parallel;
+
+
+### 4.2 Making interventions (Do-calculus) with `InferenceEngine.do_intervention`
+
+Users can use the insights from the inference and observation of evidence to encode taking actions and observe the effect of these actions on the target variable.
+
+Simple Do-Calculus is supported, allowing us to Make an intervention on the Bayesian Network.
+
+Users can apply an intervention to any node in the data, updating its distribution using a do operator, examining the effect of that intervention by querying marginals and resetting any interventions:
+
+```
+    # Doing an intervention to the node "d"
+    ie.do_intervention("d", True)
+    # Querying all the updated marginal probabilities of the model's distribution
+    marginals_after_interventions = ie.query({})
+    # Re-introducing the original conditional dependencies
+    ie.reset_do("d")
+```
 
 
 [Back to top](#table-of-contents)
@@ -130,9 +308,11 @@ The probabilities of variables in Bayesian Networks update as observations are a
 
 <sub name="f2">[2]</sub> Dieng, A.B., 2020. Deep Probabilistic Graphical Modeling. Columbia University. (https://doi.org/10.7916/d8-gt4e-6m45). [↩](#a2)
 
-<sub name="f3">[3]</sub> ~~Sant’Anna, P. H. C., & Zhao, J. (2020). Doubly robust difference-in-differences estimators. Journal of Econometrics, 219(1), 101–122. (https://doi.org/https://doi.org/10.1016/j.jeconom.2020.06.003).~~ [↩](#a3)
+<sub name="f3">[3]</sub> Austin PC. An Introduction to Propensity Score Methods for Reducing the Effects of Confounding in Observational Studies. Multivariate Behav Res. 2011;46(3):399-424. (https://doi.org/10.1080/00273171.2011.568786). [↩](#a3)
 
-<sub name="f4">[4]</sub> ~~Roth, J., Sant’Anna, P. H. C., Bilinski, A., & Poe, J. (2023). What’s Trending in Difference-in-Differences? A Synthesis of the Recent Econometrics Literature. (https://doi.org/10.48550/arXiv.2201.01194).~~ [↩](#a4)
+<sub name="f4">[4]</sub> Pearl J. An introduction to causal inference. Int J Biostat. 2010;6(2):7. Published 2010 Feb 26. (https://doi.org/10.2202%2F1557-4679.1203). [↩](#a4)
+
+<sub name="f5">[5]</sub> Zheng, X., Aragam, B., Ravikumar, P., & Xing, E. P. (2018). DAGs with NO TEARS: Continuous Optimization for Structure Learning. (https://doi.org/10.48550/arXiv.1803.01422). [↩](#a5)
 
 [Back to top](#table-of-contents)
 
