@@ -403,7 +403,7 @@ It is then possible to predict $\hat y_2$ corresponding to the input samples $X_
 The Gaussian process posterior is implemented in the `GP` method below. We can compute the $\Sigma_{11}^{-1}\Sigma_{12}$ term with the help of Scipy's [solve](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.solve.html) function<sup>[[Note 2]](#note-2).
 
 
-#### Note 2
+#### `Note 2`
 $\Sigma_{11}^{-1}\Sigma_{12}$ can be computed with the help of Scipy's [solve](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.solve.html) function, which solves for the [linear system](https://en.wikipedia.org/wiki/System_of_linear_equations), $\Sigma_{11} \cdot x = \Sigma_{12}$. Using this method improves the speed and numerical accuracy compared to computing the inverse of $\Sigma_{11}$ directly. Especially since it can make use of the fact that $\Sigma_{11}$ is [symmetric and positive definite](https://en.wikipedia.org/wiki/Cholesky_decomposition#Applications).
 
 
