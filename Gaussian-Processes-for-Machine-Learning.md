@@ -409,7 +409,7 @@ $$\qquad \qquad = \Sigma_{22} - (\Sigma_{11}^{-1}\Sigma_{12})^\top \Sigma_{12}$$
 
 It is then possible to predict $\hat y_2$ corresponding to the input samples $X_2$ by using the mean of the resulting distribution as a prediction. Notice that the mean of the posterior predictions $\mu_{2|1}$ of a Gaussian process are weighted averages of the observed variables $\hat y_1$, where the weighting is based on the covariance function $k$. The variance $\sigma_2^2$ of these predictions is then the diagonal of the covariance matrix $\Sigma_{2|1}$.
 
-The Gaussian process posterior is implemented in the `GP` method below. We can compute the $\Sigma_{11}^{-1}\Sigma_{12}$ term with the help of Scipy's [solve](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.solve.html) function<sup>[[Note 2]](#note-2).
+The Gaussian process posterior is implemented in the `GP` method below. We can compute the $\Sigma_{11}^{-1}\Sigma_{12}$ term with the help of Scipy's [solve](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.solve.html) function<sup>[[Note 2]](#note-2)</sup>.
 
 
 #### `Note 2`
@@ -788,7 +788,7 @@ With $d$ the dimensionality of the marginal and $|\Sigma_\theta|$ the determinan
 $$\log{ \begin{pmatrix}p(\hat y|X,\theta)\end{pmatrix}} = \underbrace{- \dfrac{1}{2}(\hat y-\mu_\theta)^\top \Sigma_\theta^{-1}(\hat y-\mu_\theta)} \underbrace{- \dfrac{1}{2}\log{|\Sigma_\theta|} - \dfrac{d}{2} \log{(2\pi)}}$$
 
 
-The first term $-0.5(\hat y - \mu_\theta)^\top\Sigma_\theta^{-1}(\hat y-\mu_\theta)$ is the data-fit while the rest $-0.5(\log{|\Sigma_\theta|} + d \log{2\pi})$ is a complexity penalty, also known as [differential entropy](https://en.wikipedia.org/wiki/Differential_entropy)<sup>[[Note 3]](#note-3).
+The first term $-0.5(\hat y - \mu_\theta)^\top\Sigma_\theta^{-1}(\hat y-\mu_\theta)$ is the data-fit while the rest $-0.5(\log{|\Sigma_\theta|} + d \log{2\pi})$ is a complexity penalty, also known as [differential entropy](https://en.wikipedia.org/wiki/Differential_entropy)<sup>[[Note 3]](#note-3)</sup>.
 
 ------
 #### `Note 3`
@@ -817,7 +817,185 @@ batched_dataset = (
 )
 ```
 
-We will represent the Gaussian process marginal distribution by the [`GaussianProcess`](https://www.tensorflow.org/probability/api_docs/python/tfp/distributions/GaussianProcess) object which has a log_prob function to get the marginal log likelihood. The[ AdamOptimizer ](https://www.tensorflow.org/api_docs/python/tf/keras/optimizers/Adam)is used to minimize the negative marginal log likelihood.
+We will represent the Gaussian process marginal distribution by the [`GaussianProcess`](https://www.tensorflow.org/probability/api_docs/python/tfp/distributions/GaussianProcess) object which has a `log_prob` function to get the marginal log likelihood. The [`AdamOptimizer`](https://www.tensorflow.org/api_docs/python/tf/keras/optimizers/Adam) is used to minimize the negative marginal log likelihood.
+
+```
+# Use tf.function for more efficient function evaluation
+@tf.function(autograph=False, experimental_compile=False)
+def gp_loss_fn(index_points, observations):
+    """Gaussian process negative-log-likelihood loss function."""
+    gp = tfd.GaussianProcess(
+        mean_fn=mean_fn,
+        kernel=kernel,
+        index_points=index_points,
+        observation_noise_variance=observation_noise_variance
+    )
+    
+    negative_log_likelihood = -gp.log_prob(observations)
+    return negative_log_likelihood
+
+
+
+# Fit hyperparameters
+optimizer = tf.keras.optimizers.Adam(learning_rate=0.001)
+
+# Training loop
+batch_nlls = []  # Batch NLL for plotting
+full_ll = []  # Full data NLL for plotting
+nb_iterations = 10001
+for i, (index_points_batch, observations_batch) in tqdm(
+        enumerate(islice(batched_dataset, nb_iterations)), total=nb_iterations):
+    # Run optimization for single batch
+    with tf.GradientTape() as tape:
+        loss = gp_loss_fn(index_points_batch, observations_batch)
+    grads = tape.gradient(loss, trainable_variables)
+    optimizer.apply_gradients(zip(grads, trainable_variables))
+    batch_nlls.append((i, loss.numpy()))
+    # Evaluate on all observations
+    if i % 100 == 0:
+        # Evaluate on all observed data
+        ll = gp_loss_fn(
+            index_points=df_observed.Date.values.reshape(-1, 1),
+            observations=df_observed.CO2.values)
+        full_ll.append((i, ll.numpy()))
+
+
+
+# Plot NLL over iterations
+fig = bokeh.plotting.figure(
+    width=600, height=350, 
+    x_range=(0, nb_iterations), y_range=(50, 200))
+fig.add_layout(bokeh.models.Title(
+    text='Negative Log-Likelihood (NLL) during training', 
+    text_font_size="14pt"), 'above')
+fig.xaxis.axis_label = 'iteration'
+fig.yaxis.axis_label = 'NLL batch'
+# First plot
+fig.line(
+    *zip(*batch_nlls), legend_label='Batch data',
+    line_width=2, line_color='midnightblue')
+# Seoncd plot
+# Setting the second y axis range name and range
+fig.extra_y_ranges = {
+    'fig1ax2': bokeh.models.Range1d(start=130, end=250)}
+fig.line(
+    *zip(*full_ll), legend_label='All observed data',
+    line_width=2, line_color='red', y_range_name='fig1ax2')
+# Adding the second axis to the plot.  
+fig.add_layout(bokeh.models.LinearAxis(
+    y_range_name='fig1ax2', axis_label='NLL all'), 'right')
+
+fig.legend.location = 'top_right'
+fig.toolbar.autohide = True
+bokeh.plotting.show(fig)
+```
+
+<p align="center"><img src="https://github.com/jo2616/Portfolio/blob/main/dependencies/nll_plot.png"></p>
+
+
+Despite the complexity term in the log marginal likelihood it is still possible to overfit to the data. While we didn't prevent further overfitting in this post, you could prevent overfitting by adding a regularization term on the hyperparameters<sup>[[Note 4]](#note-4)</sup>, or split the observations in training an validation sets and select the best fit on your validation data from models trained on the training data. 
+
+
+------
+#### `Note 4`
+
+
+Using [TensorFlow Probability distributions](https://www.tensorflow.org/probability/api_docs/python/tfp/distributions) you can define a prior distribution for each hyperparameter and use the log-likelihood of this distribution as a regularization term on your parameter. 
+------
+
+
+```
+# Show values of parameters found
+variables = [
+    smooth_amplitude,
+    smooth_length_scale,
+    periodic_amplitude,
+    periodic_length_scale,
+    periodic_period,
+    periodic_local_length_scale,
+    irregular_amplitude,
+    irregular_length_scale,
+    irregular_scale_mixture,
+    observation_noise_variance
+]
+
+data = list([(var.variables[0].name[:-2], var.numpy()) for var in variables])
+df_variables = pd.DataFrame(
+    data, columns=['Hyperparameters', 'Value'])
+display(HTML(df_variables.to_html(
+    index=False, float_format=lambda x: f'{x:.4f}')))
+```
+
+<p align="center"><img src="https://github.com/jo2616/Portfolio/blob/main/dependencies/hyperparameters-nll.png"></p>
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 5.4 Posterior predictions
+
+The TensorFlow `GaussianProcess` class can only represent an unconditional Gaussian process. To make predictions by posterior inference conditioned on observed data we will need to create a `GaussianProcessRegressionModel` with the fitted kernel, mean function and observed data.
+
+The posterior predictions conditioned on the observed data before 2010 are plotted in the figure below together with their 95% prediction interval.
+
+Notice that our model captures captures the different dataset characteristics such as the trend and seasonality quite well. The predictions start deviating the further away from the observed data the model was conditioned on, together with widening prediction interval. 
+
+
+```
+# Posterior GP using fitted kernel and observed data
+gp_posterior_predict = tfd.GaussianProcessRegressionModel(
+    mean_fn=mean_fn,
+    kernel=kernel,
+    index_points=df_predict.Date.values.reshape(-1, 1),
+    observation_index_points=df_observed.Date.values.reshape(-1, 1),
+    observations=df_observed.CO2.values,
+    observation_noise_variance=observation_noise_variance)
+
+# Posterior mean and standard deviation
+posterior_mean_predict = gp_posterior_predict.mean()
+posterior_std_predict = gp_posterior_predict.stddev()
+
+
+# Plot posterior predictions
+
+# Get posterior predictions
+μ = posterior_mean_predict.numpy()
+σ = posterior_std_predict.numpy()
+
+# Plot
+fig = bokeh.plotting.figure(
+    width=600, height=400,
+    x_range=(2010, 2021.3), y_range=(384, 418))
+fig.xaxis.axis_label = 'Date'
+fig.yaxis.axis_label = '(units)'
+fig.add_layout(bokeh.models.Title(
+    text='Posterior predictions conditioned on observations before 2010.',
+    text_font_style="italic"), 'above')
+fig.add_layout(bokeh.models.Title(
+    text='Atmospheric CO₂ concentrations', 
+    text_font_size="14pt"), 'above')
+fig.circle(
+    co2_df.Date, co2_df.CO2, legend_label='True data',
+    size=2, line_color='midnightblue')
+fig.line(
+    df_predict.Date.values, μ, legend_label='μ (predictions)',
+    line_width=2, line_color='firebrick')
+# Prediction interval
+band_x = np.append(
+    df_predict.Date.values, df_predict.Date.values[::-1])
+band_y = np.append(
+    (μ + 2*σ), (μ - 2*σ)[::-1])
+fig.patch(
+    band_x, band_y, color='firebrick', alpha=0.4, 
+    line_color='firebrick', legend_label='2σ')
+
+fig.legend.location = 'top_left'
+fig.toolbar.autohide = True
+bokeh.plotting.show(fig)
+```
+
+<p align="center"><img src="https://github.com/jo2616/Portfolio/blob/main/dependencies/posterior-predictions.png"></p>
 
 
 [Back to top](#table-of-contents)
@@ -829,6 +1007,10 @@ We will represent the Gaussian process marginal distribution by the [`GaussianPr
 ## References
 
 <sub name="f1">[1]</sub> Pavliotis, G.A., 2014. Stochastic Processes and Applications, Texts in Applied Mathematics. Springer New York. (https://doi.org/10.1007/978-1-4939-1323-7). [↩](#a1)
+
+<sub name="f2">[2]</sub> Rasmussen, CE, & Williams, CKI 2005, Gaussian Processes for Machine Learning, MIT Press, Cambridge. (https://ebookcentral.proquest.com/lib/columbia/detail.action?docID=3338604). [↩](#a2)
+
+
 
 
 [Back to top](#table-of-contents)
