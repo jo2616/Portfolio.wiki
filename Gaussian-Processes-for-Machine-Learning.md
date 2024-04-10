@@ -407,6 +407,29 @@ The Gaussian process posterior is implemented in the `GP` method below. We can c
 $\Sigma_{11}^{-1}\Sigma_{12}$ can be computed with the help of Scipy's [solve](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.solve.html) function, which solves for the [linear system](https://en.wikipedia.org/wiki/System_of_linear_equations), $\Sigma_{11} \cdot x = \Sigma_{12}$. Using this method improves the speed and numerical accuracy compared to computing the inverse of $\Sigma_{11}$ directly. Especially since it can make use of the fact that $\Sigma_{11}$ is [symmetric and positive definite](https://en.wikipedia.org/wiki/Cholesky_decomposition#Applications).
 
 
+```
+# Gaussian process posterior
+def GP(X1, y1, X2, kernel_func):
+    """
+    Calculate the posterior mean and covariance matrix for y2
+    based on the corresponding input X2, the observations (y1, X1), 
+    and the prior kernel function.
+    """
+    # Kernel of the observations
+    Σ11 = kernel_func(X1, X1)
+    # Kernel of observations vs to-predict
+    Σ12 = kernel_func(X1, X2)
+    # Solve
+    solved = scipy.linalg.solve(Σ11, Σ12, assume_a='pos').T
+    # Compute posterior mean
+    μ2 = solved @ y1
+    # Compute the posterior covariance
+    Σ22 = kernel_func(X2, X2)
+    Σ2 = Σ22 - (solved @ Σ12)
+    return μ2, Σ2  # mean, covariance
+```
+
+
 [Back to top](#table-of-contents)
 
 -----
