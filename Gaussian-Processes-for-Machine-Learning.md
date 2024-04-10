@@ -19,7 +19,12 @@ In what follows I assume familiarity with basic probability and linear algebra e
 3. [Gaussian Processes for Regression](#3-gaussian-processes-for-regression)
    * 3.1 [Predictions from posterior](#31-predictions-from-posterior)
 4. [Noisy Observations](#4-noisy-observations)
-5. [Exploring Kernels](#5-exploring-kernels)
+5. [Fitting a Gaussian Process Kernel](#5-fitting-a-gaussian-process-kernel)
+   * 5.1 [Gaussian process model](#51-gaussian-process-model)
+   * 5.2 [Kernel function](#52-kernel-function)
+   * 5.3 [Tuning the hyperparameters](#53-tuning-the-hyperparameters)
+   * 5.4 [Posterior predictions](#54-posterior-predictions)
+6. [Exploring Kernels](#6-exploring-kernels)
 
 [References](#references)
 
@@ -193,8 +198,12 @@ A finite dimensional subset of the Gaussian process distribution results in a [m
 
 In the figure below we will sample 5 different function realizations from a Gaussian process with exponentiated quadratic prior<sup>[[Note 1]](#note-1)</sup> without any observed data. We do this by drawing correlated samples from a 41-dimensional Gaussian with $N(0,k(X,X))$ with $X=[X_1, \cdots, X_{41}]$.
 
+------
+
 #### `Note 1`
 Observe in the plot of the 41D Gaussian marginal from the exponentiated quadratic prior that the functions drawn from the Gaussian process distribution can be non-linear. The non-linearity is because the kernel can be interpreted as implicitly computing the inner product in a different space than the original input space (e.g. a higher dimensional feature space). This is what is commonly known as the [kernel trick](https://en.wikipedia.org/wiki/Kernel_method#Mathematics:_the_kernel_trick). 
+
+------
 
 <br />
 
@@ -371,7 +380,7 @@ $$\Sigma_{22} = k(X_2, X_2) \qquad (n_2 \times n_2)$$
 $$\Sigma_{12} = k(X_1, X_2) = k_{21}^\top$$
 
 
-Note that $\Sigma_{11}$ is independent of $\Sigma{22} and vice versa.
+Note that $\Sigma_{11}$ is independent of $\Sigma{22}$ and vice versa.
 
 We can then get the [conditional distribution](https://github.com/jo2616/Portfolio/wiki/Gaussian-Distributions#32-conditional-distribution):
 
@@ -398,7 +407,7 @@ $$\Sigma_{2|1} = \Sigma_{22} - \Sigma_{21}\Sigma_{11}^{-1}\Sigma_{12}$$
 
 $$\qquad \qquad = \Sigma_{22} - (\Sigma_{11}^{-1}\Sigma_{12})^\top \Sigma_{12}$$
 
-It is then possible to predict $\hat y_2$ corresponding to the input samples $X_2$ by using the mean of the resulting distribution as a prediction. Notice that the mean of the posterior predictions $\mu_{2|1}$ of a Gaussian process are weighted averages of the observed variables $\hat y_1$, where the weighting is based on the covariance function $k$. The variance $\sigma_2^2$ of these predictions is then the diagonal of the covariance matrix $\Sigma_{2|1}.
+It is then possible to predict $\hat y_2$ corresponding to the input samples $X_2$ by using the mean of the resulting distribution as a prediction. Notice that the mean of the posterior predictions $\mu_{2|1}$ of a Gaussian process are weighted averages of the observed variables $\hat y_1$, where the weighting is based on the covariance function $k$. The variance $\sigma_2^2$ of these predictions is then the diagonal of the covariance matrix $\Sigma_{2|1}$.
 
 The Gaussian process posterior is implemented in the `GP` method below. We can compute the $\Sigma_{11}^{-1}\Sigma_{12}$ term with the help of Scipy's [solve](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.solve.html) function<sup>[[Note 2]](#note-2).
 
@@ -429,10 +438,392 @@ def GP(X1, y1, X2, kernel_func):
     return μ2, Σ2  # mean, covariance
 ```
 
+The code below calculates the posterior distribution based on 8 observations from a sine function. The results are plotted below. The top figure shows the distribution where the red line is the posterior mean, the shaded area is the 95% prediction interval, the black dots are the observations $(X_1, \hat y_1)$. The prediction interval is computed from the standard deviation $\sigma_{2|1}$, which is the square root of the diagonal of the covariance matrix. The bottom figure shows 5 realizations (sampled functions) from this distribution.
+
+Note that the distribution is quite confident of the points predicted around the observations $(X_1, \hat y_1)$, and that the prediction interval gets larger the further away it is from these points. 
+
+
+```
+# Compute the posterior mean and covariance
+
+# Define the true function that we want to regress on
+f_sin = lambda x: (np.sin(x)).flatten()
+
+n1 = 8  # Number of points to condition on (training points)
+n2 = 75  # Number of points in posterior (test points)
+ny = 5  # Number of functions that will be sampled from the posterior
+domain = (-6, 6)
+
+# Sample observations (X1, y1) on the function
+X1 = np.random.uniform(domain[0]+2, domain[1]-2, size=(n1, 1))
+y1 = f_sin(X1)
+# Predict points at uniform spacing to capture function
+X2 = np.linspace(domain[0], domain[1], n2).reshape(-1, 1)
+# Compute posterior mean and covariance
+μ2, Σ2 = GP(X1, y1, X2, exponentiated_quadratic)
+# Compute the standard deviation at the test points to be plotted
+σ2 = np.sqrt(np.diag(Σ2))
+
+# Draw some samples of the posterior
+y2 = np.random.multivariate_normal(mean=μ2, cov=Σ2, size=ny)
+
+
+
+# Plot the postior distribution and some samples
+fig, (ax1, ax2) = plt.subplots(
+    nrows=2, ncols=1, figsize=(6, 6))
+# Plot the distribution of the function (mean, covariance)
+ax1.plot(X2, f_sin(X2), 'b--', label='$sin(x)$')
+ax1.fill_between(X2.flat, μ2-2*σ2, μ2+2*σ2, color='red', 
+                 alpha=0.15, label='$2 \sigma_{2|1}$')
+ax1.plot(X2, μ2, 'r-', lw=2, label='$\mu_{2|1}$')
+ax1.plot(X1, y1, 'ko', linewidth=2, label='$(x_1, y_1)$')
+ax1.set_xlabel('$x$', fontsize=13)
+ax1.set_ylabel('$y$', fontsize=13)
+ax1.set_title('Distribution of posterior and prior data.')
+ax1.axis([domain[0], domain[1], -3, 3])
+ax1.legend()
+# Plot some samples from this function
+ax2.plot(X2, y2.T, '-')
+ax2.set_xlabel('$x$', fontsize=13)
+ax2.set_ylabel('$y$', fontsize=13)
+ax2.set_title('5 different function realizations from posterior')
+ax1.axis([domain[0], domain[1], -3, 3])
+ax2.set_xlim([-6, 6])
+plt.tight_layout()
+plt.show()
+```
+
+<p align="center"><img src="https://github.com/jo2616/Portfolio/blob/main/dependencies/distribution-of-posterior-and-prior-data.png"></p>
+
 
 [Back to top](#table-of-contents)
 
 -----
+
+## 4. Noisy Observations
+
+The predictions made above assume that the observations $f(X_1) = \hat y_1$ come from a noiseless distribution. We can notice this in the plot above because the posterior variance becomes zero at the observations $(X_1, \hat y_1)$. We can make predictions from noisy observations $f(X_1) = \hat y_1 + \epsilon$, by modelling the noise $\epsilon$ as Gaussian noise with variance $\sigma_{\epsilon}^2$.
+
+This noise can be modeled by adding it to the covariance kernel of our observations:
+
+$$\Sigma_{11} = k(X_1, X_2) + \sigma_{epsilon}^2 I$
+
+Where $I$ is the identity matrix. Note that the noise only changes kernel values on the diagonal (white noise is independently distributed). The Gaussian process posterior with noisy observations is implemented in the `GP_noise` method below. 
+
+
+```
+# Gaussian process posterior with noisy obeservations
+def GP_noise(X1, y1, X2, kernel_func, σ_noise):
+    """
+    Calculate the posterior mean and covariance matrix for y2
+    based on the corresponding input X2, the noisy observations 
+    (y1, X1), and the prior kernel function.
+    """
+    # Kernel of the noisy observations
+    Σ11 = kernel_func(X1, X1) + ((σ_noise ** 2) * np.eye(n1))
+    # Kernel of observations vs to-predict
+    Σ12 = kernel_func(X1, X2)
+    # Solve
+    solved = scipy.linalg.solve(Σ11, Σ12, assume_a='pos').T
+    # Compute posterior mean
+    μ2 = solved @ y1
+    # Compute the posterior covariance
+    Σ22 = kernel_func(X2, X2)
+    Σ2 = Σ22 - (solved @ Σ12)
+    return μ2, Σ2  # mean, covariance
+```
+
+The code below calculates the posterior distribution of the previous 8 samples with added noise. Note in the plots that the variance $\sigma{2|1}^2$ at the observations is no longer 0, and that the functions sampled don't necessarily have to go through these observational points anymore.
+
+
+```
+# Compute the posterior mean and covariance
+
+σ_noise = 1.  # The standard deviation of the noise
+# Add noise kernel to the samples we sampled previously
+y1 = y1 + ((σ_noise ** 2) * np.random.randn(n1))
+
+# Compute posterior mean and covariance
+μ2, Σ2 = GP_noise(X1, y1, X2, exponentiated_quadratic, σ_noise)
+# Compute the standard deviation at the test points to be plotted
+σ2 = np.sqrt(np.diag(Σ2))
+
+# Draw some samples of the posterior
+y2 = np.random.multivariate_normal(mean=μ2, cov=Σ2, size=ny)
+
+
+
+# Plot the postrior distribution and some samples
+fig, (ax1, ax2) = plt.subplots(
+    nrows=2, ncols=1, figsize=(6, 6))
+# Plot the distribution of the function (mean, covariance)
+ax1.plot(X2, f_sin(X2), 'b--', label='$sin(x)$')
+ax1.fill_between(X2.flat, μ2-2*σ2, μ2+2*σ2, color='red', 
+                 alpha=0.15, label='$2\sigma_{2|1}$')
+ax1.plot(X2, μ2, 'r-', lw=2, label='$\mu_{2|1}$')
+ax1.plot(X1, y1, 'ko', linewidth=2, label='$(x_1, y_1)$')
+ax1.set_xlabel('$x$', fontsize=13)
+ax1.set_ylabel('$y$', fontsize=13)
+ax1.set_title('Distribution of posterior and prior data')
+ax1.axis([domain[0], domain[1], -3, 3])
+ax1.legend()
+# Plot some samples from this function
+ax2.plot(X2, y2.T, '-')
+ax2.set_xlabel('$x$', fontsize=13)
+ax2.set_ylabel('$y$', fontsize=13)
+ax2.set_title('5 different function realizations from posterior')
+ax1.axis([domain[0], domain[1], -3, 3])
+ax2.set_xlim([-6, 6])
+plt.tight_layout()
+plt.show()
+```  
+
+<p align="center"><img src="https://github.com/jo2616/Portfolio/blob/main/dependencies/distribution-posterior-and-prior-with-noise.png"></p>
+
+
+------
+
+
+To conclude we've implemented a Gaussian process and illustrated how to make predictions using it's posterior distribution.
+
+Key points to take away are:
+
+   * A Gaussian process is a distribution over functions fully specified by a mean and covariance function.
+   * Every finite set of the Gaussian process distribution is a multivariate Gaussian.
+   * The posterior predictions of a Gaussian process are weighted averages of the observed data where the weighting is based on the covariance and mean functions.
+
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+## 5. Fitting a Gaussian Process Kernel
+
+
+In the previous section, we introduced the Gaussian process model with the exponentiated quadratic covariance function. In this post we will introduce parametrized covariance functions (kernels), fit them to real world data, and use them to make posterior predictions. In this section, we will implement the Gaussian process model in [TensorFlow Probability](https://www.tensorflow.org/probability/) which will allow us to easily implement and tune our model without having to worry about the details. 
+
+Importing libraries:
+```
+# Imports
+import os
+from itertools import islice
+import warnings
+warnings.simplefilter("ignore")
+
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+import tensorflow_probability as tfp
+
+from tqdm.notebook import tqdm
+import bokeh
+import bokeh.io
+import bokeh.plotting
+import bokeh.models
+from IPython.display import display, HTML
+
+bokeh.io.output_notebook(hide_banner=True)
+
+tfb = tfp.bijectors
+tfd = tfp.distributions
+tfk = tfp.math.psd_kernels
+
+np.random.seed(42)
+tf.random.set_seed(42)
+```
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 5.1 Gaussian process model
+
+We're going to use a Gaussian process model to make posterior predictions based on the observed data.
+
+A Gaussian process is uniquely defined by it's mean function $m(x)$ and covariance function $k(x,x^ \prime)$: 
+$$f(x) \sim GP(m(x), k(x,x^ \prime))$$
+
+
+#### Mean function
+
+Since most interesting effects will be modeled by the kernel function we will keep the mean function simple. In this example the mean function is going to be modeled as a function that always returns the mean of the observations. 
+
+```
+# Define mean function which is the means of observations
+observations_mean = tf.constant(
+    [np.mean(df_observed.values)], dtype=tf.float64)
+mean_fn = lambda _: observations_mean
+```
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 5.3 Kernel function
+
+
+To model the different characteristics of our dataset we will create a covariance (kernel) function by combining different kernels already available in [TensorFlow-Probability](https://www.tensorflow.org/probability/api_docs/python/tfp/math/psd_kernels/PositiveSemidefiniteKernel). The different data characteristics will be modeled as:
+
+   * Long term smooth change in CO₂ levels over time modeled by an [exponentiated quadratic](https://www.tensorflow.org/probability/api_docs/python/tfp/math/psd_kernels/ExponentiatedQuadratic) kernel defined in the code below as `smooth_kernel`.
+   * Seasonality based on a local periodic kernel, which consists of an [exponentiated sine squared kernel](https://www.tensorflow.org/probability/api_docs/python/tfp/math/psd_kernels/ExpSinSquared) multiplied with a exponentiated quadratic to make the seasonality degrade as further it gets from the observations. This seasonal periodic kernel is defined in the code below as `local_periodic_kernel`.
+   * Short to medium term irregularities modeled by a rational quadratic kernel, which is defined in the code below as `irregular_kernel`.
+   * Observational noise which will be modeled directly by the `observation_noise_variance` parameters of the [TensorFlow Gaussian process model](https://www.tensorflow.org/probability/api_docs/python/tfp/distributions/GaussianProcess).
+
+These different kernels will be summed into one single kernel function $k_\theta (x_a, x_b)$ that will allow for all these effects to occur together. This kernel is defined as `kernel` in the code below. Each of the kernels has hyperparameters $\theta$ that can be tuned, they will be defined as a variable so they can be fitted on the observed data. [Section 6](#6-exploring-kernels) provides more insights on the kernels used here and the effect of their hyperparameters.
+
+
+```
+# Define the kernel with trainable parameters. 
+# Note we transform some of the trainable variables to ensure
+#  they stay positive.
+
+# Use float64 because this means that the kernel matrix will have 
+#  less numerical issues when computing the Cholesky decomposition
+
+# Constrain to make sure certain parameters are strictly positive
+constrain_positive = tfb.Shift(np.finfo(np.float64).tiny)(tfb.Exp())
+
+# Smooth kernel hyperparameters
+smooth_amplitude = tfp.util.TransformedVariable(
+    initial_value=10., bijector=constrain_positive, dtype=np.float64,
+    name='smooth_amplitude')
+smooth_length_scale = tfp.util.TransformedVariable(
+    initial_value=10., bijector=constrain_positive, dtype=np.float64,
+    name='smooth_length_scale')
+# Smooth kernel
+smooth_kernel = tfk.ExponentiatedQuadratic(
+    amplitude=smooth_amplitude, 
+    length_scale=smooth_length_scale)
+
+# Local periodic kernel hyperparameters
+periodic_amplitude = tfp.util.TransformedVariable(
+    initial_value=5.0, bijector=constrain_positive, dtype=np.float64,
+    name='periodic_amplitude')
+periodic_length_scale = tfp.util.TransformedVariable(
+    initial_value=1.0, bijector=constrain_positive, dtype=np.float64,
+    name='periodic_length_scale')
+periodic_period = tfp.util.TransformedVariable(
+    initial_value=1.0, bijector=constrain_positive, dtype=np.float64,
+    name='periodic_period')
+periodic_local_length_scale = tfp.util.TransformedVariable(
+    initial_value=1.0, bijector=constrain_positive, dtype=np.float64,
+    name='periodic_local_length_scale')
+# Local periodic kernel
+local_periodic_kernel = (
+    tfk.ExpSinSquared(
+        amplitude=periodic_amplitude, 
+        length_scale=periodic_length_scale,
+        period=periodic_period) * 
+    tfk.ExponentiatedQuadratic(
+        length_scale=periodic_local_length_scale))
+
+# Short-medium term irregularities kernel hyperparameters
+irregular_amplitude = tfp.util.TransformedVariable(
+    initial_value=1., bijector=constrain_positive, dtype=np.float64,
+    name='irregular_amplitude')
+irregular_length_scale = tfp.util.TransformedVariable(
+    initial_value=1., bijector=constrain_positive, dtype=np.float64,
+    name='irregular_length_scale')
+irregular_scale_mixture = tfp.util.TransformedVariable(
+    initial_value=1., bijector=constrain_positive, dtype=np.float64,
+    name='irregular_scale_mixture')
+# Short-medium term irregularities kernel
+irregular_kernel = tfk.RationalQuadratic(
+    amplitude=irregular_amplitude,
+    length_scale=irregular_length_scale,
+    scale_mixture_rate=irregular_scale_mixture)
+
+# Noise variance of observations
+# Start out with a medium-to high noise
+observation_noise_variance = tfp.util.TransformedVariable(
+    initial_value=1, bijector=constrain_positive, dtype=np.float64,
+    name='observation_noise_variance')
+
+trainable_variables = [v.variables[0] for v in [
+    smooth_amplitude,
+    smooth_length_scale,
+    periodic_amplitude,
+    periodic_length_scale,
+    periodic_period,
+    periodic_local_length_scale,
+    irregular_amplitude,
+    irregular_length_scale,
+    irregular_scale_mixture,
+    observation_noise_variance
+]]
+
+
+# Sum all kernels to single kernel containing all characteristics
+kernel = (smooth_kernel + local_periodic_kernel + irregular_kernel)
+```
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+
+### 5.3 Tuning the hyperparameters
+
+
+We can tune the hyperparameters $\theta$ of our Gaussian process model based on the data. This post leverages TensorFlow to fit the parameters by maximizing the marginal likelihood $p(\hat y | X, \theta)$ of the Gaussian process distribution based on the observed data $(X, \hat y)$. 
+
+$$\hat \theta = \arg\underset{\theta}{\max}(p(\hat y | X,\theta))$$
+
+The marginal likelihood of the Gaussian process is the likelihood of a Gaussian distribution which is defined as: 
+
+$$p(\hat y | \mu,\Sigma) = \dfrac{1}{\sqrt{(2\pi)^d|\Sigma|}}exp \begin{pmatrix}- \dfrac{1}{2}(\hat y - \mu)^\top \Sigma^{-1}(\hat y - \mu) \end{pmatrix}$$
+
+
+The mean and covariance are calculated from their parameterized functions using the observed data $X$ as input: $\mu_\theta = m_\theta(X)$ and $\Sigma_\theta = k_\theta(X,X)$, so we can write the marginal likelihood as: 
+
+$$p(\hat y | X,\theta) = \dfrac{1}{\sqrt{(2\pi)^d|\Sigma_\theta|}}exp \begin{pmatrix}- \dfrac{1}{2}(\hat y - \mu_\theta)^\top \Sigma_\theta^{-1} (\hat y - \mu_\theta) \end{pmatrix}$$
+
+With $d$ the dimensionality of the marginal and $|\Sigma_\theta|$ the determinant of the kernel matrix. We can get rid of the exponent by taking the log and maximizing the log marginal likelihood: 
+
+$$\log{ \begin{pmatrix}p(\hat y|X,\theta)\end{pmatrix}} = \underbrace{- \dfrac{1}{2}(\hat y-\mu_\theta)^\top \Sigma_\theta^{-1}(\hat y-\mu_\theta)} \underbrace{- \dfrac{1}{2}\log{|\Sigma_\theta|} - \dfrac{d}{2} \log{(2\pi)}}$$
+
+
+The first term $-0.5(\hat y - \mu_\theta)^\top\Sigma_\theta^{-1}(\hat y-\mu_\theta)$ is the data-fit while the rest $-0.5(\log{|\Sigma_\theta|} + d \log{2\pi})$ is a complexity penalty, also known as [differential entropy](https://en.wikipedia.org/wiki/Differential_entropy)<sup>[[Note 3]](#note-3).
+
+------
+#### `Note 3`
+
+Note that the determinant $|\Sigma|$ is equal to the product of it's [eigenvalues](https://en.wikipedia.org/wiki/Eigenvalues_and_eigenvectors), and that $|\Sigma|$ can be interpreted as the [volume spanned by](https://en.wikipedia.org/wiki/Determinant#Volume_and_Jacobian_determinant) the covariance matrix $\Sigma$. Reducing $|\Sigma|$ will thus decrease the dispersion of the points coming from the distribution with covariance matrix $\Sigma$ and reduce the complexity.
+
+------
+
+The optimal parameters $\hat \theta$ can then be found by minimizing the negative of the log marginal likelihood: 
+
+$$\hat \theta = \arg\underset{\theta}{\max} (p(\hat y| X,\theta)) = \arg\underset{\theta}{\min} - \log{(p(\hat y|X,\theta))}$$
+
+Since in this case the log marginal likelihood is derivable with respect to the kernel hyperparameters, we can use a [gradient based approach](https://github.com/jo2616/Portfolio/wiki/GANs,-CNNs,-RNNs) to minimize the negative log marginal likelihood (NLL). In this post we will be using a gradient descent based approach to train the hyperparameters on minibatches of the observed data. 
+
+
+```
+# Define mini-batch data iterator
+batch_size = 128
+
+batched_dataset = (
+    tf.data.Dataset.from_tensor_slices(
+        (df_observed.Date.values.reshape(-1, 1), df_observed.CO2.values))
+    .shuffle(buffer_size=len(df_observed))
+    .repeat(count=None)
+    .batch(batch_size)
+)
+```
+
+We will represent the Gaussian process marginal distribution by the [`GaussianProcess`](https://www.tensorflow.org/probability/api_docs/python/tfp/distributions/GaussianProcess) object which has a log_prob function to get the marginal log likelihood. The[ AdamOptimizer ](https://www.tensorflow.org/api_docs/python/tf/keras/optimizers/Adam)is used to minimize the negative marginal log likelihood.
+
+
+[Back to top](#table-of-contents)
+
+-----
+
 
 
 ## References
