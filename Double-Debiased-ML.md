@@ -18,7 +18,11 @@
    * 3.5 [Difference-in-Differences Models (DID)](#35-difference-in-differences-models-did)
 4. [Heterogeneous treatment effects](#4-heterogeneous-treatment-effects)
    * 4.1 [Group average treatment effects (GATEs)](#41-group-average-treatment-effects-gates)
-   * 4.2 
+   * 4.2 [Machine learning based estimation of heterogeneous treatment effects](#42-machine-learning-based-estimation-of-heterogeneous-treatment-effects)
+   * 4.3 [Recommendation A/B testing](#43-recommendation-ab-testing)
+   * 4.4 [Customer segmentation]
+   * 4.5 [Multi-investment attribution]
+5. [Problem Setup and API Design]
 
 [References](#references)
 
@@ -959,6 +963,49 @@ where $G_k$ denotes a group indicator and $Y(d)$ the potential outcome with $d \
 
 Point estimates and confidence intervals can be obtained via the `gate()` and `confint()` methods. Remark that for straightforward interpretation, the groups have to be mutually exclusive.
 
+
+[Back to top](#table-of-contents)
+
+-----
+
+
+### 4.2 Machine learning based estimation of heterogeneous treatment effects
+
+
+In the world of automated decision making, ML based applications exist in a multitude of domains. A core problem that arises in most data-driven decision scenarios is the estimation of heterogenous treatment effects. In other words, what is the effect of an intervention on an outcome of interest as a function of a set of observable characteristics of the treated samples? For instance, this problem arises in personalized pricing, where the goal is to estimate the effect of demand on the price action as a function of characteristics of the consumer. Similarly, it arises in medical trials where the goal is to estimate the effect of a drug treatment on the clinical response of a patient as a function of patient characteristics. In many such settings we have an abundance of observational data, where **the treatment was chosen via some unknown policy** and **the ability to run A/B tests is limited**.
+
+
+These novel methods offer large flexibility in modeling the effect heterogeneity (via techniques such as random forests, boosting, lasso and neural nets), while at the same time leverage techniques from causal inference and econometrics to preserve the causal interpretation of the learned model and many times also offer statistical validity via the construction of valid confidence intervals.
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 4.3 Recommendation A/B testing
+
+Question: 
+The company would like to know whether increasing the price by $X amount causes users to purchase less units of the items.
+
+Problem: 
+1. We can’t look directly at existing data, comparing household members who have purchased before and after, because the customers who chose not to purchase might have not purchased for reasons such as inflation resulting in less purchasing power. 
+2. We can't run a direct A/B test because we can’t force consumers to purchase only our products.
+
+Solution: 
+The company had run an earlier experiment to test the value of a new, faster sign-up process. EconML’s DRIV estimator uses this experimental nudge towards membership as an instrument that generates random variation in the likelihood of membership. The DRIV model adjusts for the fact that not every customer who was offered the easier sign-up became a member and returns the effect of membership rather than the effect of receiving the quick sign-up.
+
+
+[Back to top](#table-of-contents)
+
+-----
+
+### 4.4 Customer segmentation
+
+Question: We would like to offer targeted Price Actions through a personalized pricing plan.
+
+Problem: They observe many features of their customers, but are not sure which customers will respond most to a lower price.
+
+Solution: EconML’s DML estimator uses price variations in existing data, along with a rich set of user features, to estimate heterogeneous price sensitivities that vary with multiple customer features. The tree interpreter provides a presentation-ready summary of the key features that explain the biggest differences in responsiveness to a discount.
 
 
 [Back to top](#table-of-contents)
