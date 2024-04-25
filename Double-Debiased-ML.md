@@ -20,7 +20,7 @@
    * 4.1 [Group average treatment effects (GATEs)](#41-group-average-treatment-effects-gates)
    * 4.2 [Machine learning based estimation of heterogeneous treatment effects](#42-machine-learning-based-estimation-of-heterogeneous-treatment-effects)
    * 4.3 [Recommendation A/B testing](#43-recommendation-ab-testing)
-   * 4.4 [Customer segmentation]
+   * 4.4 [Customer segmentation](#44-customer-segmentation)
    * 4.5 [Multi-investment attribution]
 5. [Problem Setup and API Design]
 
@@ -1001,11 +1001,56 @@ The company had run an earlier experiment to test the value of a new, faster sig
 
 ### 4.4 Customer segmentation
 
+Another usage of DML is to estimate the causal effect of interventions to answer "what-if" questions about shifts in strategy, such as promoting specific product with markups and markdowns. However, rather than learning whether to take action for a specific intervention for all users, business teams are increasingly interested in understanding the different responses from different users to the alternatives. Identifying the characteristics of users having the strongest response for the intervention could help make rules to segment the future users into different groups. This can help optimize the policy to maximize units sold with the least price markup or markdown.
+
 Question: We would like to offer targeted Price Actions through a personalized pricing plan.
 
 Problem: They observe many features of their customers, but are not sure which customers will respond most to a lower price.
 
 Solution: EconML’s DML estimator uses price variations in existing data, along with a rich set of user features, to estimate heterogeneous price sensitivities that vary with multiple customer features. The tree interpreter provides a presentation-ready summary of the key features that explain the biggest differences in responsiveness to a discount.
+
+
+In this experiment, the business teams would like to determine the optimal markup or markdown prices to consumers based on the units sold in order to boost the likelihood of their purchase. The goal is to understand the heterogeneous price elasticity of demand for people with different income level, learning which users would respond most strongly to a small increase in price. Furthermore, the end goal is to make sure that despite increase in price for some consumers, the demand is high enough to boost the overall revenue.
+
+
+EconML’s DML based estimators can be used to take the discount variation in existing data, along with a rich set of user features, to estimate heterogeneous price sensitivities that vary with multiple customer features. Then, the SingleTreeCateInterpreter provides a presentation-ready summary of the key features that explain the biggest differences in responsiveness to a discount, and the SingleTreePolicyInterpreter recommends a policy on who should receive a discount in order to increase revenue (not only demand), which could help the company to set an optimal price for those users in the future.
+
+
+```
+# Some imports to get us started
+# Utilities
+import os
+import urllib.request
+import numpy as np
+import pandas as pd
+
+# Generic ML imports
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.ensemble import GradientBoostingRegressor
+
+# EconML imports
+from econml.dml import LinearDML, CausalForestDML
+from econml.cate_interpreter import SingleTreeCateInterpreter, SingleTreePolicyInterpreter
+
+import matplotlib.pyplot as plt
+
+%matplotlib inline
+```
+
+| Feature Name | Type | Details |
+| --- | --- | --- |
+| household | W | household income category |
+| price | T | the markup/markdown price user was exposed during the given fiscal quarter |
+| demand | Y | the number of units sold during the fiscal quarter |
+
+
+**To protect the privacy of the company, we use simulated data as an example here.**
+
+The treatment and outcome are generated using the following functions:
+$$
+T = 
+\begin{cases}
+1
 
 
 [Back to top](#table-of-contents)
