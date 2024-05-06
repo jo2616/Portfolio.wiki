@@ -1,7 +1,7 @@
 
 ### Table of Contents
 1. [Intro to Double/Debiased ML](#1-introduction1)
-   * 1.1 [Data Generating Process](#11-data-generating-process)
+   * 1.1 [Data Preparation](#11-data-preparation)
    * 1.2 [Regularization bias in simple ML-approach](#12-regularization-bias-in-simple-ML-approach)
    * 1.3 [Overcoming regularization bias by orthogonalization](#13-overcoming-regularization-bias-by-orthogonalization)
    * 1.4 [Sample splitting to remove bias induced by overfitting](#14-sample-splitting-to-remove-bias-induced-by-overfitting)
@@ -18,11 +18,7 @@
    * 3.5 [Difference-in-Differences Models (DID)](#35-difference-in-differences-models-did)
 4. [Heterogeneous treatment effects](#4-heterogeneous-treatment-effects)
    * 4.1 [Group average treatment effects (GATEs)](#41-group-average-treatment-effects-gates)
-   * 4.2 [Machine learning based estimation of heterogeneous treatment effects](#42-machine-learning-based-estimation-of-heterogeneous-treatment-effects)
-   * 4.3 [Recommendation A/B testing](#43-recommendation-ab-testing)
-   * 4.4 [Customer segmentation](#44-customer-segmentation)
-   * 4.5 [Multi-investment attribution]
-5. [Problem Setup and API Design]
+   * 4.2 
 
 [References](#references)
 
@@ -44,7 +40,7 @@ Double / debiased machine learning [Chernozhukov et al. (2018)](https://doi.org/
 The object-oriented implementation of DoubleML is very flexible. The model classes DoubleMLPLR, DoubleMLPLIV, DoubleMLIRM and DoubleIIVM implement the estimation of the nuisance functions via machine learning methods and the computation of the Neyman orthogonal score function. All other functionalities are implemented in the abstract base class DoubleML. In particular functionalities to estimate double machine learning models and to perform statistical inference via the methods fit, bootstrap, confint, p_adjust and tune.
 
 
-### 1.1 Data Generating Process
+### 1.1 Data Preparation
 
 We consider the following partially linear model
 
@@ -54,9 +50,9 @@ $$y_i = \theta_0d_i + g_0(x_i) + \zeta_i , \qquad \zeta_i \sim N(0,1),$$
 $$d_i = m_0(x_i) + v_i , \qquad v_i \sim N(0,1),$$
 
 
-with covariates $x_i \sim N(0,\Sigma)$, where $\Sigma$ is a matrix with entries $\Sigma_{kj} = 0.7^{|j-k|}$. We are interested in performing valid inference on the causal parameter $\theta_0$. The true parameter $\theta_0$ is set to 0.5 in our simulation experiment.
+with covariates $x_i \sim N(0,\Sigma)$, where $\Sigma$ is a covariance matrix of dimension $D$ x $n$. We are interested in performing a valid inference on the causal parameter $\theta_0$. The confounding factors $x_i$ affect the policy variable $d_i$ via the function $m_0(x_i)$ and the outcome variable via the function $g_0(x_i)$.
 
-The nuisance functions are give by
+The nuisance functions are given by
 $$m_0(x_i) = x_{i,1} + \dfrac{1}{4} \dfrac{exp(x_{i,3})}{1+exp(x_{i,3})},$$
 $$g_0(x_i) = \dfrac{exp(x_{i,1})}{1+exp(x_{i,1})} + \dfrac{1}{4} x_{i,3}.$$
 
@@ -963,94 +959,6 @@ where $G_k$ denotes a group indicator and $Y(d)$ the potential outcome with $d \
 
 Point estimates and confidence intervals can be obtained via the `gate()` and `confint()` methods. Remark that for straightforward interpretation, the groups have to be mutually exclusive.
 
-
-[Back to top](#table-of-contents)
-
------
-
-
-### 4.2 Machine learning based estimation of heterogeneous treatment effects
-
-
-In the world of automated decision making, ML based applications exist in a multitude of domains. A core problem that arises in most data-driven decision scenarios is the estimation of heterogenous treatment effects. In other words, what is the effect of an intervention on an outcome of interest as a function of a set of observable characteristics of the treated samples? For instance, this problem arises in personalized pricing, where the goal is to estimate the effect of demand on the price action as a function of characteristics of the consumer. Similarly, it arises in medical trials where the goal is to estimate the effect of a drug treatment on the clinical response of a patient as a function of patient characteristics. In many such settings we have an abundance of observational data, where **the treatment was chosen via some unknown policy** and **the ability to run A/B tests is limited**.
-
-
-These novel methods offer large flexibility in modeling the effect heterogeneity (via techniques such as random forests, boosting, lasso and neural nets), while at the same time leverage techniques from causal inference and econometrics to preserve the causal interpretation of the learned model and many times also offer statistical validity via the construction of valid confidence intervals.
-
-
-[Back to top](#table-of-contents)
-
------
-
-### 4.3 Recommendation A/B testing
-
-Question: 
-The company would like to know whether increasing the price by $X amount causes users to purchase less units of the items.
-
-Problem: 
-1. We can’t look directly at existing data, comparing household members who have purchased before and after, because the customers who chose not to purchase might have not purchased for reasons such as inflation resulting in less purchasing power. 
-2. We can't run a direct A/B test because we can’t force consumers to purchase only our products.
-
-Solution: 
-The company had run an earlier experiment to test the value of a new, faster sign-up process. EconML’s DRIV estimator uses this experimental nudge towards membership as an instrument that generates random variation in the likelihood of membership. The DRIV model adjusts for the fact that not every customer who was offered the easier sign-up became a member and returns the effect of membership rather than the effect of receiving the quick sign-up.
-
-
-[Back to top](#table-of-contents)
-
------
-
-### 4.4 Customer segmentation
-
-Another usage of DML is to estimate the causal effect of interventions to answer "what-if" questions about shifts in strategy, such as promoting specific product with markups and markdowns. However, rather than learning whether to take action for a specific intervention for all users, business teams are increasingly interested in understanding the different responses from different users to the alternatives. Identifying the characteristics of users having the strongest response for the intervention could help make rules to segment the future users into different groups. This can help optimize the policy to maximize units sold with the least price markup or markdown.
-
-Question: We would like to offer targeted Price Actions through a personalized pricing plan.
-
-Problem: They observe many features of their customers, but are not sure which customers will respond most to a lower price.
-
-Solution: EconML’s DML estimator uses price variations in existing data, along with a rich set of user features, to estimate heterogeneous price sensitivities that vary with multiple customer features. The tree interpreter provides a presentation-ready summary of the key features that explain the biggest differences in responsiveness to a discount.
-
-
-In this experiment, the business teams would like to determine the optimal markup or markdown prices to consumers based on the units sold in order to boost the likelihood of their purchase. The goal is to understand the heterogeneous price elasticity of demand for people with different income level, learning which users would respond most strongly to a small increase in price. Furthermore, the end goal is to make sure that despite increase in price for some consumers, the demand is high enough to boost the overall revenue.
-
-
-EconML’s DML based estimators can be used to take the discount variation in existing data, along with a rich set of user features, to estimate heterogeneous price sensitivities that vary with multiple customer features. Then, the SingleTreeCateInterpreter provides a presentation-ready summary of the key features that explain the biggest differences in responsiveness to a discount, and the SingleTreePolicyInterpreter recommends a policy on who should receive a discount in order to increase revenue (not only demand), which could help the company to set an optimal price for those users in the future.
-
-
-```
-# Some imports to get us started
-# Utilities
-import os
-import urllib.request
-import numpy as np
-import pandas as pd
-
-# Generic ML imports
-from sklearn.preprocessing import PolynomialFeatures
-from sklearn.ensemble import GradientBoostingRegressor
-
-# EconML imports
-from econml.dml import LinearDML, CausalForestDML
-from econml.cate_interpreter import SingleTreeCateInterpreter, SingleTreePolicyInterpreter
-
-import matplotlib.pyplot as plt
-
-%matplotlib inline
-```
-
-| Feature Name | Type | Details |
-| --- | --- | --- |
-| household | W | household income category |
-| price | T | the markup/markdown price user was exposed during the given fiscal quarter |
-| demand | Y | the number of units sold during the fiscal quarter |
-
-
-**To protect the privacy of the company, we use simulated data as an example here.**
-
-The treatment and outcome are generated using the following functions:
-$$
-T = 
-\begin{cases}
-1
 
 
 [Back to top](#table-of-contents)
