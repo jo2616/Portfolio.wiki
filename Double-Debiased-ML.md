@@ -299,7 +299,7 @@ ax.set_xlabel('$(\hat{\\theta}_0 - \\theta_0)/\hat{\sigma}$');
 
 To illustrate the benefits of the auxiliary prediction step in the DML framework we write the error as 
 
-$$\sqrt{n}(\hat \theta_0 - \theta_0) = a^* + b^* + c^*
+$$\sqrt{n}(\hat \theta_0 - \theta_0) = a^* + b^* + c^*$$
 
 Chernozhukov et al. (2018) argues that:
 
