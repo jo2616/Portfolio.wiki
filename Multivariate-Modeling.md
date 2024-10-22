@@ -1,5 +1,5 @@
 ### Table of Contents
-1. [Intro to Double/Debiased ML](#1-introduction1)
+1. [From Inference to Prediction](#1-from-inference-to-prediction)
    * 1.1 [Data Preparation](#11-data-preparation)
 
 
@@ -10,4 +10,5 @@
 
 ------
 
-## 1. Introduction<sup name="a1">[[1]](#f1)</sup>
+## 1. From Inference to Prediction<sup name="a1">[[1]](#f1)</sup>
+
